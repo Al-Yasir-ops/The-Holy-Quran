@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Holy Quran</title>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;800&family=Amiri&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef2f5;--card:#eef2f5;--ink:#132238;--soft:#526176;--line:#cbd5df;--teal:#132238;--mark:#d7e6ee}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0e1828;--card:#0e1828;--ink:#e8eef5;--soft:#9dadc2;--line:#293a54;--teal:#e8eef5;--mark:#1d3150}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 "Alegreya Sans",system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:680px;margin:auto;padding:16px}
+h1{color:var(--teal);margin:8px 0}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+button{cursor:pointer}
+button[aria-pressed=true]{background:var(--mark);border:2px solid #d4af37}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+input{width:100%}
+.row{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:14px 4px}
+.row small{color:var(--soft);display:block}
+.ar{font-family:Amiri,serif;color:var(--soft);direction:rtl;text-align:right;font-size:var(--size,30px);line-height:2.3}
+.row .ar{font-size:22px;line-height:1.8}
+article{border-bottom:1px solid var(--line);padding:12px 4px;scroll-margin-top:12px}
+article.on{background:var(--mark);border-radius:8px}
+article p{margin:6px 0}
+article button{font-size:14px;padding:4px 10px}
+</style>
+</head>
+<body>
+<main id="app">Loading…</main>
+<script>
+const API='https://api.alquran.cloud/v1';
+const AUDIO='https://cdn.islamic.network/quran/audio/128/ar.alafasy/';
+const app=document.getElementById('app');
+const player=new Audio();
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let tab=0,surahs=null,showEn=get('en',true),size=get('size',30),run=0;
+document.documentElement.style.setProperty('--size',size+'px');
+
+async function load(path){
+  const url=API+path;
+  let cache=null;
+  try{cache=await caches.open('quran-v1');const hit=await cache.match(url);if(hit)return (await hit.json()).data}catch{}
+  const res=await fetch(url);
+  if(!res.ok)throw new Error(res.status);
+  try{await cache?.put(url,res.clone())}catch{}
+  return (await res.json()).data;
+}
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function btn(text,fn,cls){const b=el('button',text,cls);b.onclick=fn;return b}
+
+function home(){
+  app.replaceChildren(el('h1','The Holy Quran'));
+  const bar=el('div',null,'bar');
+  const last=get('last'),marks=get('marks',[]);
+  const juz=el('select');juz.setAttribute('aria-label','Go to juz');
+  juz.append(new Option('Go to juz…',''));
+  for(let i=1;i<=30;i++)juz.append(new Option('Juz '+i,i));
+  juz.onchange=()=>{if(juz.value)location.hash='juz-'+juz.value};
+  bar.append(juz);
+  const saved=el('section');
+  const drawMarks=()=>{
+    const m=get('marks',[]).sort((a,b)=>{const [x,y]=a.split(':'),[p,q]=b.split(':');return x-p||y-q});
+    saved.replaceChildren(el('h2','Bookmarks ('+m.length+')'));
+    if(!m.length)saved.append(el('p','No bookmarks yet. Open a surah and tap ☆ under a verse.'));
+    m.forEach(ref=>{
+      const [n,v]=ref.split(':'),row=el('div',null,'bar');
+      const open=btn(surahs[n-1].englishName+', verse '+v,()=>location.hash=n+'-'+v);
+      open.style.flex='1';
+      const del=btn('Remove',()=>{set('marks',get('marks',[]).filter(x=>x!==ref));drawMarks()});
+      del.setAttribute('aria-label','Remove bookmark '+ref);
+      row.style.margin='8px 0';
+      row.append(open,del);saved.append(row);
+    });
+  };
+  drawMarks();
+  const search=el('input');search.placeholder='Search surah name or number';
+  const list=el('div');
+  const draw=()=>{
+    const q=search.value.toLowerCase().replace(/[^a-z0-9]/g,'');
+    list.replaceChildren(...surahs.filter(s=>!q||String(s.number)===q||s.englishName.toLowerCase().replace(/[^a-z0-9]/g,'').includes(q)).map(s=>{
+      const b=btn(null,()=>location.hash=String(s.number),'row');
+      const left=el('span',s.number+'. '+s.englishName);
+      left.append(el('small',s.englishNameTranslation+', '+s.numberOfAyahs+' ayahs'));
+      b.append(left,el('span',s.name,'ar'));return b;
+    }));
+  };
+  search.oninput=draw;draw();
+  const recent=el('section');
+  recent.append(el('h2','Last Read'));
+  if(last){
+    const [n,v]=last.split(':');
+    recent.append(el('p',surahs[n-1].englishName+', verse '+v),btn('Continue reading',()=>location.hash=n+'-'+v));
+  }else recent.append(el('p','Nothing read yet. Open a surah to begin.'));
+  const surahView=el('section');surahView.append(bar,search,list);
+  const views=[surahView,saved,recent],tabs=el('nav',null,'bar');
+  const pick=i=>{tab=i;views.forEach((v,j)=>{v.hidden=j!==i;tabs.children[j].setAttribute('aria-pressed',j===i)})};
+  ['Surahs','Bookmarks','Last Read'].forEach((t,i)=>{const b=btn(t,()=>pick(i));b.style.flex='1';tabs.append(b)});
+  app.append(tabs,...views);
+  pick(tab);
+  scrollTo(0,0);
+}
+
+function play(cards,i){
+  const c=cards[i];if(!c)return;
+  cards.forEach(x=>x.classList.remove('on'));
+  c.classList.add('on');c.scrollIntoView({behavior:'smooth',block:'center'});
+  player.src=AUDIO+c.dataset.n+'.mp3';
+  player.onended=()=>play(cards,i+1);
+  player.play().catch(()=>{});
+}
+
+async function read(kind,num,target){
+  const mine=++run;
+  app.replaceChildren(el('p','Loading…'));
+  const base=kind==='juz'?'/juz/':'/surah/';
+  const [ar,en]=await Promise.all([load(base+num+'/quran-uthmani'),load(base+num+'/en.pickthall')]);
+  if(mine!==run)return;
+  const cards=[];
+  const bar=el('div',null,'bar');
+  bar.append(
+    btn('All surahs',()=>location.hash=''),
+    btn(showEn?'Hide English':'Show English',()=>{showEn=!showEn;set('en',showEn);route()}),
+    btn('A−',()=>zoom(-2)),btn('A+',()=>zoom(2)),
+    btn('Play',()=>play(cards,0)),btn('Pause',()=>player.pause())
+  );
+  app.replaceChildren(bar,el('h1',kind==='juz'?'Juz '+num:ar.englishName));
+  ar.ayahs.forEach((a,i)=>{
+    const s=a.surah?a.surah.number:ar.number;
+    const ref=s+':'+a.numberInSurah;
+    const c=el('article');c.dataset.n=a.number;c.id='v'+s+'-'+a.numberInSurah;
+    c.append(el('p',a.text,'ar'));
+    if(showEn)c.append(el('p',en.ayahs[i].text));
+    const tools=el('div',null,'bar');
+    const star=btn(get('marks',[]).includes(ref)?'★ '+ref:'☆ '+ref,()=>{
+      let m=get('marks',[]);
+      const has=m.includes(ref);
+      m=has?m.filter(x=>x!==ref):[...m,ref];
+      set('marks',m);star.textContent=(has?'☆ ':'★ ')+ref;
+    });
+    tools.append(star,btn('Play',()=>{play(cards,i);set('last',ref)}));
+    c.onclick=()=>set('last',ref);
+    c.append(tools);cards.push(c);app.append(c);
+  });
+  if(kind==='surah'){
+    set('last',num+':'+(target||1));
+    const nav=el('div',null,'bar');
+    if(num>1)nav.append(btn('Previous surah',()=>location.hash=String(num-1)));
+    if(num<114)nav.append(btn('Next surah',()=>location.hash=String(num+1)));
+    app.append(nav);
+  }
+  const t=target&&document.getElementById('v'+num+'-'+target);
+  if(t){t.classList.add('on');t.scrollIntoView({block:'center'})}else scrollTo(0,0);
+}
+function zoom(d){size=Math.min(48,Math.max(22,size+d));set('size',size);document.documentElement.style.setProperty('--size',size+'px')}
+
+async function route(){
+  player.pause();run++;
+  try{
+    surahs=surahs||await load('/surah');
+    const h=location.hash.slice(1);
+    let m;
+    if(m=h.match(/^juz-(\d+)$/)){if(+m[1]>=1&&+m[1]<=30)return await read('juz',+m[1])}
+    else if(m=h.match(/^(\d+)(?:-(\d+))?$/)){if(+m[1]>=1&&+m[1]<=114)return await read('surah',+m[1],+m[2]||0)}
+    home();
+  }catch{
+    app.replaceChildren(el('p','Couldn’t load the Quran. Check your internet connection.'),btn('Try again',route));
+  }
+}
+addEventListener('hashchange',route);
+route();
+</script>
+</body>
+</html>
