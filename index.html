@@ -25,9 +25,21 @@ article{border-bottom:1px solid var(--line);padding:12px 4px;scroll-margin-top:1
 article.on{background:var(--mark);border-radius:8px}
 article p{margin:6px 0}
 article button{font-size:14px;padding:4px 10px}
+h1{text-align:center}
 </style>
 </head>
 <body>
+<button id="homebtn" type="button" aria-label="Al-Yasir home" style="display:block;width:44px;height:44px;padding:0;margin:12px 0 0 16px"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="M2 12L12 2l10 10M5 9v13h14V9"/></svg></button>
+<script>
+// Put the web address of your Al-Yasir app between the quotes.
+const AL_YASIR_HOME='';
+document.getElementById('homebtn').onclick=()=>{
+  const r=document.referrer,own=location.origin+location.pathname;
+  const url=AL_YASIR_HOME||(r.startsWith('https://al-yasir-ops.github.io/')&&!r.startsWith(own)&&r!==location.origin+'/'?r:'');
+  if(url)location.href=url;else alert('The Al-Yasir home address has not been set yet.');
+};
+</script>
+
 <main id="app">Loading…</main>
 <script>
 const API='https://api.alquran.cloud/v1';
