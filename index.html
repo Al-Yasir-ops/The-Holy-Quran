@@ -31,8 +31,8 @@ h1{text-align:center}
 <body>
 <button id="homebtn" type="button" aria-label="Al-Yasir home" style="display:block;width:44px;height:44px;padding:0;margin:12px 0 0 16px"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="M2 12L12 2l10 10M5 9v13h14V9"/></svg></button>
 <script>
-// Put the web address of your Al-Yasir app between the quotes.
-const AL_YASIR_HOME='';
+// Web address of the Al-Yasir app.
+const AL_YASIR_HOME='https://claude.ai/artifact/B58NHByCtQePKGk3w1VMkz';
 document.getElementById('homebtn').onclick=()=>{
   const r=document.referrer,own=location.origin+location.pathname;
   const url=AL_YASIR_HOME||(r.startsWith('https://al-yasir-ops.github.io/')&&!r.startsWith(own)&&r!==location.origin+'/'?r:'');
